@@ -15,18 +15,10 @@
     <div class="brand"><img src="faf.png" alt="Federação Alagoana de Futebol"><img src="alagoano-2027-branco.png" alt="Alagoano 2027"></div>
     <h1>MAPA DAS PLACAS <b>ALAGOANO 2027</b></h1>
     <p class="lede">Painel da FAF: reserve, confirme e coloque a logo de cada marca.</p>
-    <button class="btn alt" id="out" type="button" hidden style="width:auto;margin:14px auto 0;color:#fff;border-color:#24363f">Sair</button>
     <div class="counts" id="counts" aria-live="polite"></div>
   </div>
 </header>
 
-<section id="login" class="panel" style="max-width:420px;margin:32px auto">
-  <h2 style="text-align:center">Entrar</h2>
-  <form id="lf"><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required>
-  <label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" required>
-  <button class="btn" type="submit">Entrar</button><p class="note" id="lmsg" role="alert"></p></form>
-</section>
-<div id="app" hidden>
 <main>
 <section class="mapwrap" aria-label="Mapa do estádio">
   <div id="status"></div>
@@ -48,7 +40,6 @@
   <div class="panel" id="reqs" hidden><h3 style="font-size:22px">Solicitações</h3><div id="reqlist"></div></div>
 </aside>
 </main>
-</div>
 <footer style="color:var(--muted);font-size:13px;padding:24px max(5vw,16px);border-top:1px solid var(--line)"><div style="max-width:1240px;margin:0 auto;text-align:center">Federação Alagoana de Futebol · futeboldealagoas.net · Comercial: (82) 99994-3164</div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>

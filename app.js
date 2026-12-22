@@ -211,12 +211,5 @@ async function load(){
   live=true;if(loadErr){loadErr=false;msg('')}refresh();
 }
 draw();panel();
-if(ADMIN_PAGE){
-  let ch=null;
-  $('lf').addEventListener('submit',async e=>{e.preventDefault();$('lmsg').textContent='';const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});if(error)$('lmsg').textContent='E-mail ou senha incorretos.'});
-  $('out').addEventListener('click',()=>sb.auth.signOut());
-  sb.auth.onAuthStateChange((_e,s)=>{admin=!!s;$('login').hidden=admin;$('app').hidden=!admin;$('out').hidden=!admin;
-    if(admin&&!ch){ch=sb.channel('mapa').on('postgres_changes',{event:'*',schema:'public'},()=>load()).subscribe();load()}
-    if(!admin&&ch){sb.removeChannel(ch);ch=null}});
-}else{load();setInterval(load,30000)}
+if(ADMIN_PAGE){admin=true;sb.channel('mapa').on('postgres_changes',{event:'*',schema:'public'},()=>load()).subscribe();load()}else{load();setInterval(load,30000)}
 }

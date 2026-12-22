@@ -94,3 +94,17 @@ create policy "equipe apaga logos" on storage.objects for delete to authenticate
 do $$ begin
   alter publication supabase_realtime add table public.marcas, public.placas, public.pedidos;
 exception when duplicate_object then null; end $$;
+
+-- Painel sem login (pedido da FAF em 22/12/2026): o público (anon) pode editar as 3 tabelas do mapa e as logos.
+-- Quem tiver o endereço admin.html consegue mudar tudo. Para voltar a exigir login, apague as políticas "aberto ...".
+grant select, insert, update, delete on public.marcas, public.placas, public.pedidos to anon;
+drop policy if exists "aberto marcas" on public.marcas;
+create policy "aberto marcas" on public.marcas for all to anon using (true) with check (true);
+drop policy if exists "aberto placas" on public.placas;
+create policy "aberto placas" on public.placas for all to anon using (true) with check (true);
+drop policy if exists "aberto pedidos" on public.pedidos;
+create policy "aberto pedidos" on public.pedidos for all to anon using (true) with check (true);
+drop policy if exists "aberto envia logos" on storage.objects;
+create policy "aberto envia logos" on storage.objects for insert to anon with check (bucket_id = 'logos');
+drop policy if exists "aberto troca logos" on storage.objects;
+create policy "aberto troca logos" on storage.objects for update to anon using (bucket_id = 'logos');
