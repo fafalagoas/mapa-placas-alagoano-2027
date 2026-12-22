@@ -91,6 +91,7 @@ function pill(st){return `<span class="pill" style="background:${st==='res'?'tra
 
 function panel(){
   const P=$('panel');
+  if(!sel&&admin){P.innerHTML=`<h2>Painel</h2><p class="kind">Arraste uma marca de um lugar para outro, ou da lista de patrocinadores para um lugar livre. Soltar sobre outra marca troca as duas de lugar.</p><p class="note">Toque num lugar para editar marca, status e logo.</p>`;return}
   if(!sel){P.innerHTML=`<h2>Escolha um lugar</h2><p class="kind">Toque numa placa, prisma ou espaço do mapa para ver se está livre e pedir para a sua marca.</p><p class="note">Placas 1 a 3 e 36 a 38 são do clube mandante.</p>`;return}
   const s=byId[sel],st=state(s),p=placas[s.id],r=pedidos[s.id];
   let h=`<h2>${esc(title(s))}</h2><p class="kind">${esc(s.kind)}</p>${live?pill(st):''}`;
@@ -123,7 +124,7 @@ function panel(){
 function mkList(){
   const L=Object.entries(marcas).sort((a,b)=>a[1].nome.localeCompare(b[1].nome));
   const where=n=>S.filter(s=>placas[s.id]?.marca?.trim().toLowerCase()===n.trim().toLowerCase()).map(title);
-  $('mklist').innerHTML=L.length?L.map(([id,m])=>{const w=where(m.nome);return `<div class="mk"><b>${esc(m.nome)}</b><span${w.length?'':' class="w"'}>${w.length?esc(w.join(', ')):'Aguardando escolha'}</span>${admin?`<button class="x" data-del="${esc(id)}" aria-label="Remover ${esc(m.nome)}">×</button>`:''}</div>`}).join(''):'<p class="note" style="text-align:center">Nenhuma marca confirmada ainda.</p>';
+  $('mklist').innerHTML=L.length?L.map(([id,m])=>{const w=where(m.nome);return `<div class="mk"${admin?` data-nome="${esc(m.nome)}"`:''}><b>${esc(m.nome)}</b><span${w.length?'':' class="w"'}>${w.length?esc(w.join(', ')):'Aguardando escolha'}</span>${admin?`<button class="x" data-del="${esc(id)}" aria-label="Remover ${esc(m.nome)}">×</button>`:''}</div>`}).join(''):'<p class="note" style="text-align:center">Nenhuma marca confirmada ainda.</p>';
   $('marcas-dl').innerHTML=L.map(([,m])=>`<option value="${esc(m.nome)}">`).join('');
   $('mkf').hidden=!admin;
 }
@@ -170,7 +171,29 @@ async function sendReq(e){
 }
 
 function select(id){if(!byId[id]||byId[id].fixed)return;sel=id;draw();panel();if(innerWidth<900)$('panel').scrollIntoView({behavior:'smooth',block:'start'})}
-$('map').addEventListener('click',e=>{const g=e.target.closest('.sp');if(g)select(g.dataset.id)});
+$('map').addEventListener('click',e=>{if(dragged){dragged=false;return}const g=e.target.closest('.sp');if(g)select(g.dataset.id)});
+// Arrastar (só no painel): de um lugar para outro, ou da lista de marcas para um lugar livre.
+let drag=null,dragged=false,over=null;
+const ghost=document.createElement('div');ghost.className='ghost';ghost.hidden=true;document.body.append(ghost);
+const spotAt=e=>{const g=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.sp');return g&&!byId[g.dataset.id]?.fixed?g.dataset.id:null};
+const hl=id=>{if(over===id)return;document.querySelector('.sp.over')?.classList.remove('over');over=id;if(id)document.querySelector(`.sp[data-id="${id}"]`)?.classList.add('over')};
+$('map').addEventListener('pointerdown',e=>{const g=e.target.closest('.sp');if(!admin||!g||!placas[g.dataset.id])return;drag={from:g.dataset.id,marca:placas[g.dataset.id].marca,x:e.clientX,y:e.clientY,moved:false}});
+$('mklist').addEventListener('pointerdown',e=>{const r=e.target.closest('.mk[data-nome]');if(!admin||!r||e.target.closest('[data-del]'))return;drag={marca:r.dataset.nome,x:e.clientX,y:e.clientY,moved:false}});
+addEventListener('pointermove',e=>{if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.moved=true;e.preventDefault();ghost.textContent=drag.marca;ghost.hidden=false;ghost.style.transform=`translate(${e.clientX+14}px,${e.clientY+14}px)`;hl(spotAt(e))},{passive:false});
+addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;ghost.hidden=true;hl(null);if(!d.moved)return;dragged=true;setTimeout(()=>dragged=false,0);const t=spotAt(e);if(t&&t!==d.from)dropOn(d,t)});
+addEventListener('pointercancel',()=>{drag=null;ghost.hidden=true;hl(null)});
+async function dropOn(d,t){
+  const row=(spot,p)=>({spot,marca:p.marca,status:p.status||'reservada',logo_path:p.logo_path||null,contato:p.contato||null,updated_at:new Date().toISOString()});
+  const src=d.from?placas[d.from]:null,dst=placas[t];
+  try{
+    if(src&&dst)ok(await sb.from('placas').upsert([row(t,src),row(d.from,dst)]));
+    else if(src){ok(await sb.from('placas').upsert(row(t,src)));ok(await sb.from('placas').delete().eq('spot',d.from))}
+    else if(dst){msg(`${title(byId[t])} já é de ${dst.marca}. Arraste essa marca para outro lugar primeiro.`);return}
+    else{const same=Object.values(placas).find(p=>p.marca.trim().toLowerCase()===d.marca.trim().toLowerCase());ok(await sb.from('placas').upsert(row(t,{marca:d.marca,status:same?.status,logo_path:same?.logo_path,contato:same?.contato})))}
+    if(pedidos[t])ok(await sb.from('pedidos').delete().eq('spot',t));
+    msg('');await load();
+  }catch(err){msg('Não foi possível mover: '+(err?.message||err))}
+}
 $('map').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('sp')){e.preventDefault();select(e.target.dataset.id)}});
 $('mklist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;try{ok(await sb.from('marcas').delete().eq('id',b.dataset.del));await load()}catch(err){msg('Não foi possível remover: '+(err?.message||err))}});
 $('mkf').addEventListener('submit',async e=>{e.preventDefault();const n=$('mk-nome').value.trim();if(!n)return;try{ok(await sb.from('marcas').insert({nome:n}));$('mk-nome').value='';await load()}catch(err){msg('Não foi possível adicionar: '+(err?.message||err))}});
